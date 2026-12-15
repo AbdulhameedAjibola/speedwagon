@@ -315,7 +315,7 @@ function resetForm(): void {
         </aside>
 
         <!-- Right 8 columns: Project Brief Form -->
-        <section class="contact-form-col" aria-labelledby="brief-form-heading">
+        <section v-reveal class="contact-form-col" aria-labelledby="brief-form-heading">
           <div class="form-plate hairline-box">
             <div class="form-plate__header hairline-b">
               <div>
@@ -612,7 +612,12 @@ function resetForm(): void {
           <h2 id="next-steps-heading" class="folio-label">What happens next</h2>
         </div>
         <ol class="next-steps-row">
-          <li v-for="step in nextSteps" :key="step.index" class="next-step-card">
+          <li
+            v-for="(step, idx) in nextSteps"
+            :key="step.index"
+            v-reveal="idx * 80"
+            class="next-step-card"
+          >
             <span class="font-mono-tech next-step-card__index">{{ step.index }}</span>
             <h3 class="next-step-card__title">{{ step.title }}</h3>
             <p class="next-step-card__detail">{{ step.detail }}</p>

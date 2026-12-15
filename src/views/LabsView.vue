@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ArrowUpRight } from 'lucide-vue-next'
-import { RouterLink } from 'vue-router'
-import EditorialRule from '@/components/EditorialRule.vue'
+import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import PageMasthead from '@/components/PageMasthead.vue'
 import { usePageSeo } from '@/composables/usePageSeo'
-import { PRODUCTS } from '@/data/products'
+import { PRODUCTS, type ProductSlug } from '@/data/products'
 import { SITE_CONFIG } from '@/data/site'
 
 const meta = SITE_CONFIG.routeMeta.products
@@ -44,26 +44,33 @@ usePageSeo({
   },
 })
 
-const licensingTracks = [
-  {
-    index: '01',
-    title: 'Early access & beta testing',
-    detail:
-      'Try early builds, share honest feedback on real workflows, and help shape what launches first.',
+const route = useRoute()
+
+function resolveIndexFromHash(hash: string): number {
+  const slug = hash.replace(/^#/, '') as ProductSlug
+  const found = PRODUCTS.findIndex((p) => p.slug === slug)
+  return found >= 0 ? found : 0
+}
+
+const activeIndex = ref(resolveIndexFromHash(route.hash))
+const activeProduct = computed(() => PRODUCTS[activeIndex.value] ?? PRODUCTS[0]!)
+
+watch(
+  () => route.hash,
+  (newHash) => {
+    if (newHash) {
+      activeIndex.value = resolveIndexFromHash(newHash)
+    }
   },
-  {
-    index: '02',
-    title: 'Team & business licensing',
-    detail:
-      'Interested in deploying Property Management or Expense Tracking for your organization? Reach out to discuss custom rollout.',
-  },
-  {
-    index: '03',
-    title: 'Product partnerships',
-    detail:
-      'Have domain expertise or distribution and want to co-build a software product together? We are open to talking.',
-  },
-] as const
+)
+
+function selectProduct(idx: number): void {
+  activeIndex.value = idx
+}
+
+function stepProduct(delta: number): void {
+  activeIndex.value = (activeIndex.value + delta + PRODUCTS.length) % PRODUCTS.length
+}
 </script>
 
 <template>
@@ -76,108 +83,113 @@ const licensingTracks = [
         lead="Alongside client projects, we build a small lineup of practical SaaS tools around everyday problems, including local meal nutrition tracking, property operations, and expense tracking."
       />
 
-      <!-- Text-only Editorial Product Folios -->
-      <section class="labs-catalog" aria-label="In-house software products">
-        <article
-          v-for="product in PRODUCTS"
-          :id="product.slug"
-          :key="product.slug"
-          class="product-folio"
+      <!-- Interactive Product Folio Switcher (minimizes vertical scrolling) -->
+      <section v-reveal class="product-switcher" aria-label="In-house software products">
+        <div class="switcher-bar">
+          <div class="switcher-tabs" role="tablist" aria-label="Select a product">
+            <button
+              v-for="(product, idx) in PRODUCTS"
+              :id="`product-tab-${product.slug}`"
+              :key="product.slug"
+              type="button"
+              role="tab"
+              :aria-selected="activeIndex === idx"
+              :aria-controls="`product-panel-${product.slug}`"
+              class="switcher-tab"
+              :class="{ 'switcher-tab--active': activeIndex === idx }"
+              @click="selectProduct(idx)"
+            >
+              <span class="switcher-tab__code">{{ product.code }}</span>
+              <span class="switcher-tab__name">{{ product.name }}</span>
+            </button>
+          </div>
+
+          <div class="switcher-nav" aria-label="Previous or next product">
+            <button
+              type="button"
+              class="switcher-arrow"
+              aria-label="Previous product"
+              @click="stepProduct(-1)"
+            >
+              <ArrowLeft :size="16" :stroke-width="1.75" aria-hidden="true" />
+            </button>
+            <span class="switcher-counter font-mono-tech">
+              0{{ activeIndex + 1 }} / 0{{ PRODUCTS.length }}
+            </span>
+            <button
+              type="button"
+              class="switcher-arrow"
+              aria-label="Next product"
+              @click="stepProduct(1)"
+            >
+              <ArrowRight :size="16" :stroke-width="1.75" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          :id="`product-panel-${activeProduct.slug}`"
+          role="tabpanel"
+          :aria-labelledby="`product-tab-${activeProduct.slug}`"
+          class="switcher-stage"
         >
-          <EditorialRule :index="product.code" :label="product.category" weight="subtle" />
-
-          <div class="swiss-grid product-folio__spread">
-            <!-- Left column: Editorial identity & primary action -->
-            <div class="product-folio__lead-col">
-              <span class="product-folio__numeral font-mono-tech" aria-hidden="true">
-                {{ product.code }}
-              </span>
-              <h2 class="product-folio__name">{{ product.name }}</h2>
-              <p class="product-folio__tagline">{{ product.tagline }}</p>
-              <p class="product-folio__summary">{{ product.summary }}</p>
-
-              <div class="product-folio__actions">
-                <RouterLink :to="product.inquiryHref" class="editorial-btn editorial-btn--primary">
-                  <span>Inquire about {{ product.name }}</span>
-                  <ArrowUpRight :size="16" :stroke-width="1.75" aria-hidden="true" />
-                </RouterLink>
-              </div>
-            </div>
-
-            <!-- Right column: Problem, audience & capabilities -->
-            <div class="product-folio__spec-col">
-              <dl class="product-folio__facts">
-                <div class="product-folio__fact">
-                  <dt class="folio-label">Problem addressed</dt>
-                  <dd class="product-folio__fact-body">{{ product.problemStatement }}</dd>
+          <Transition name="folio-swap" mode="out-in">
+            <article :key="activeProduct.slug" class="swiss-grid product-folio__spread">
+              <!-- Left column: Editorial identity & primary action -->
+              <div class="product-folio__lead-col">
+                <div class="product-folio__eyebrow">
+                  <span class="product-folio__numeral font-mono-tech" aria-hidden="true">
+                    {{ activeProduct.code }}
+                  </span>
+                  <span class="folio-label">{{ activeProduct.category }}</span>
                 </div>
-                <div class="product-folio__fact">
-                  <dt class="folio-label">Who it is for</dt>
-                  <dd class="product-folio__fact-body">{{ product.targetUsers }}</dd>
-                </div>
-              </dl>
+                <h2 class="product-folio__name">{{ activeProduct.name }}</h2>
+                <p class="product-folio__tagline">{{ activeProduct.tagline }}</p>
+                <p class="product-folio__summary">{{ activeProduct.summary }}</p>
 
-              <div class="product-folio__modules">
-                <h3 class="folio-label product-folio__modules-heading">Key capabilities</h3>
-                <ol class="module-grid">
-                  <li
-                    v-for="(mod, modIdx) in product.plannedModules"
-                    :key="mod.name"
-                    class="module-item"
+                <div class="product-folio__actions">
+                  <RouterLink
+                    :to="activeProduct.inquiryHref"
+                    class="editorial-btn editorial-btn--primary"
                   >
-                    <span class="font-mono-tech module-item__index">0{{ modIdx + 1 }}</span>
-                    <div class="module-item__content">
-                      <h4 class="module-item__title">{{ mod.name }}</h4>
-                      <p class="module-item__detail">{{ mod.detail }}</p>
-                    </div>
-                  </li>
-                </ol>
+                    <span>Inquire about {{ activeProduct.name }}</span>
+                    <ArrowUpRight :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  </RouterLink>
+                </div>
               </div>
-            </div>
-          </div>
-        </article>
-      </section>
 
-      <!-- Early Access & Partnerships Band -->
-      <section class="labs-licensing swiss-section" aria-labelledby="licensing-heading">
-        <div class="ink-plate">
-          <div class="swiss-grid ink-plate__grid">
-            <div class="ink-plate__lead-col">
-              <p class="folio-label ink-plate__eyebrow">Get involved</p>
-              <h2 id="licensing-heading" class="ink-plate__title">
-                Interested in testing, licensing, or building together?
-              </h2>
-              <p class="ink-plate__body">
-                Our products are built in the open with real users and operators. Whether you want
-                early access to Levo, a pilot for Property Management, or a partner to help build a
-                product of your own, drop us a note.
-              </p>
-              <div class="ink-plate__cta-row">
-                <RouterLink
-                  to="/contact?engagement=saas-product"
-                  class="editorial-btn editorial-btn--on-ink"
-                >
-                  <span>Get in touch</span>
-                  <ArrowUpRight :size="16" :stroke-width="1.75" aria-hidden="true" />
-                </RouterLink>
-                <RouterLink to="/about" class="ink-plate__secondary-link">
-                  Learn how we work
-                </RouterLink>
-              </div>
-            </div>
-
-            <div class="ink-plate__tracks-col">
-              <ol class="licensing-tracks">
-                <li v-for="track in licensingTracks" :key="track.index" class="licensing-track">
-                  <span class="font-mono-tech licensing-track__index">{{ track.index }}</span>
-                  <div>
-                    <h3 class="licensing-track__title">{{ track.title }}</h3>
-                    <p class="licensing-track__detail">{{ track.detail }}</p>
+              <!-- Right column: Problem, audience & capabilities -->
+              <div class="product-folio__spec-col">
+                <dl class="product-folio__facts">
+                  <div class="product-folio__fact">
+                    <dt class="folio-label">Problem addressed</dt>
+                    <dd class="product-folio__fact-body">{{ activeProduct.problemStatement }}</dd>
                   </div>
-                </li>
-              </ol>
-            </div>
-          </div>
+                  <div class="product-folio__fact">
+                    <dt class="folio-label">Who it is for</dt>
+                    <dd class="product-folio__fact-body">{{ activeProduct.targetUsers }}</dd>
+                  </div>
+                </dl>
+
+                <div class="product-folio__modules">
+                  <h3 class="folio-label product-folio__modules-heading">Key capabilities</h3>
+                  <ol class="module-grid">
+                    <li
+                      v-for="(mod, modIdx) in activeProduct.plannedModules"
+                      :key="mod.name"
+                      class="module-item"
+                    >
+                      <span class="font-mono-tech module-item__index">0{{ modIdx + 1 }}</span>
+                      <div class="module-item__content">
+                        <h4 class="module-item__title">{{ mod.name }}</h4>
+                        <p class="module-item__detail">{{ mod.detail }}</p>
+                      </div>
+                    </li>
+                  </ol>
+                </div>
+              </div>
+            </article>
+          </Transition>
         </div>
       </section>
     </div>
@@ -189,16 +201,123 @@ const licensingTracks = [
   padding-bottom: var(--section-space);
 }
 
-/* Product Folios */
-.labs-catalog {
+/* Interactive Product Switcher */
+.product-switcher {
+  padding-top: clamp(1rem, 2.5vw, 1.75rem);
+}
+
+.switcher-bar {
   display: flex;
-  flex-direction: column;
-  gap: clamp(3.5rem, 6vw, 5.5rem);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 1rem;
+}
+
+.switcher-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.switcher-tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-height: 2.875rem;
+  padding: 0.5rem 1rem;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.switcher-tab:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.switcher-tab--active {
+  background-color: var(--bg-ink-plate);
+  border-color: var(--bg-ink-plate);
+  color: var(--text-on-ink);
+}
+
+.switcher-tab__code {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--accent-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.switcher-tab--active .switcher-tab__code {
+  color: var(--accent-brand-cyan);
+}
+
+.switcher-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.switcher-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.switcher-arrow:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-surface-subtle);
+}
+
+.switcher-counter {
+  padding-inline: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.switcher-stage {
   padding-top: clamp(2rem, 4vw, 3rem);
 }
 
+/* Folio swap transition */
+.folio-swap-enter-active,
+.folio-swap-leave-active {
+  transition:
+    opacity 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.folio-swap-enter-from {
+  opacity: 0;
+  transform: translateX(14px);
+}
+
+.folio-swap-leave-to {
+  opacity: 0;
+  transform: translateX(-14px);
+}
+
+/* Product Folio */
 .product-folio__spread {
-  margin-top: clamp(1.5rem, 3vw, 2.25rem);
   align-items: start;
 }
 
@@ -225,6 +344,12 @@ const licensingTracks = [
   .product-folio__spec-col {
     grid-column: 6 / span 7;
   }
+}
+
+.product-folio__eyebrow {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
 }
 
 .product-folio__numeral {
@@ -371,127 +496,5 @@ const licensingTracks = [
 .editorial-btn--primary:hover {
   background-color: var(--accent-primary-hover);
   border-color: var(--accent-primary-hover);
-}
-
-.editorial-btn--on-ink {
-  background-color: var(--accent-brand-cyan);
-  color: #090a0c;
-  border-color: var(--accent-brand-cyan);
-}
-
-.editorial-btn--on-ink:hover {
-  background-color: #38d5ff;
-  border-color: #38d5ff;
-}
-
-/* Commercialisation ink plate */
-.labs-licensing {
-  padding-bottom: 0;
-}
-
-.ink-plate {
-  padding: clamp(1.75rem, 4vw, 3rem);
-  background-color: var(--bg-ink-plate);
-  color: var(--text-on-ink);
-  border: 1px solid var(--border-ink-plate);
-}
-
-.ink-plate__grid {
-  align-items: start;
-}
-
-.ink-plate__lead-col {
-  grid-column: 1 / -1;
-}
-
-.ink-plate__tracks-col {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 64rem) {
-  .ink-plate__lead-col {
-    grid-column: 1 / span 6;
-  }
-
-  .ink-plate__tracks-col {
-    grid-column: 7 / span 6;
-  }
-}
-
-.ink-plate__eyebrow {
-  margin: 0 0 0.75rem;
-  color: var(--accent-brand-cyan);
-}
-
-.ink-plate__title {
-  margin: 0 0 1rem;
-  font-size: var(--text-section-title);
-  font-weight: 600;
-  line-height: 1.15;
-  color: var(--text-on-ink);
-}
-
-.ink-plate__body {
-  margin: 0 0 1.75rem;
-  max-width: 36rem;
-  color: var(--text-on-ink-muted);
-  line-height: 1.6;
-}
-
-.ink-plate__cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.5rem;
-}
-
-.ink-plate__secondary-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  font-size: 0.9375rem;
-  color: var(--text-on-ink);
-  border-bottom: 1px solid var(--border-ink-plate);
-  transition: border-color var(--duration-fast) var(--ease-standard);
-}
-
-.ink-plate__secondary-link:hover {
-  border-color: var(--accent-brand-cyan);
-  color: var(--accent-brand-cyan);
-}
-
-.licensing-tracks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--border-ink-plate);
-}
-
-.licensing-track {
-  display: flex;
-  gap: 1rem;
-  padding-block: 1.125rem;
-  border-bottom: 1px solid var(--border-ink-plate);
-}
-
-.licensing-track__index {
-  font-size: 0.75rem;
-  color: var(--accent-brand-cyan);
-  padding-top: 0.15rem;
-  flex-shrink: 0;
-}
-
-.licensing-track__title {
-  margin: 0 0 0.35rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-on-ink);
-}
-
-.licensing-track__detail {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.55;
-  color: var(--text-on-ink-muted);
 }
 </style>

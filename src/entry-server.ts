@@ -1,6 +1,7 @@
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import App from './App.vue'
+import { vReveal } from './composables/useScrollReveal'
 import {
   renderSeoHeadTags,
   SEO_COLLECTOR_KEY,
@@ -21,6 +22,7 @@ export async function render(url: string, siteUrl?: string) {
   const router = createAppRouter(true)
   const seoCollector: SsrSeoCollector = { seo: null }
 
+  app.directive('reveal', vReveal)
   app.provide(SEO_COLLECTOR_KEY, seoCollector)
   app.use(router)
 

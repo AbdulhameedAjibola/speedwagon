@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArrowRight, ArrowUpRight, Mail } from 'lucide-vue-next'
+import { ArrowDown, ArrowRight, ArrowUpRight, Mail } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import EditorialRule from '@/components/EditorialRule.vue'
 import HeroConstellation from '@/components/HeroConstellation.vue'
@@ -35,178 +36,226 @@ usePageSeo({
   ],
 })
 
+// Hero pointer tracking for full-screen 3D constellation tilt
+const heroRef = ref<HTMLElement | null>(null)
+const pointerX = ref(0)
+const pointerY = ref(0)
+
+function handleHeroPointerMove(event: PointerEvent): void {
+  const el = heroRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  pointerX.value = (event.clientX - rect.left) / rect.width - 0.5
+  pointerY.value = (event.clientY - rect.top) / rect.height - 0.5
+}
+
+function handleHeroPointerLeave(): void {
+  pointerX.value = 0
+  pointerY.value = 0
+}
+
+// Interactive Service Spotlight state (minimizes vertical scrolling)
+const activeServiceIndex = ref(0)
+const activeService = computed(() => SERVICES[activeServiceIndex.value] ?? SERVICES[0]!)
 </script>
 
 <template>
   <div class="home-view">
-    <!-- HERO: Poster-inspired asymmetric 12-column editorial spread -->
-    <section class="hero-section" aria-labelledby="hero-heading">
+    <!-- FULL-VIEWPORT HERO WITH LIVE CONSTELLATION BACKGROUND -->
+    <section
+      ref="heroRef"
+      class="hero-section"
+      aria-labelledby="hero-heading"
+      @pointermove="handleHeroPointerMove"
+      @pointerleave="handleHeroPointerLeave"
+    >
+      <HeroConstellation :mx="pointerX" :my="pointerY" />
+      <div class="hero-scrim" aria-hidden="true" />
+
+      <div class="swiss-container hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-heading" class="hero-title">
+            The engineering partner you have
+            <em class="hero-title__accent">been looking for.</em>
+          </h1>
+
+          <p class="hero-lead">
+            Web apps, mobile apps, and APIs built cleanly from day one, by engineers who stay until
+            it works.
+          </p>
+
+          <div class="hero-actions">
+            <RouterLink to="/contact" class="btn-primary">
+              <span>Start a project</span>
+              <ArrowUpRight :size="17" :stroke-width="1.75" aria-hidden="true" />
+            </RouterLink>
+            <RouterLink to="/services" class="btn-secondary">
+              <span>See our services</span>
+              <ArrowRight :size="16" :stroke-width="1.6" aria-hidden="true" />
+            </RouterLink>
+          </div>
+        </div>
+
+        <a href="#what-we-do" class="scroll-cue" aria-label="Scroll to services">
+          <span class="scroll-cue__label">Explore</span>
+          <ArrowDown :size="14" :stroke-width="1.75" class="scroll-cue__icon" aria-hidden="true" />
+        </a>
+      </div>
+    </section>
+
+    <!-- SECTION 01: Interactive Service Spotlight (compact, zero endless scrolling) -->
+    <section id="what-we-do" class="home-band" aria-labelledby="capabilities-index-heading">
       <div class="swiss-container">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <h1 id="hero-heading" class="hero-title">
-              Software built around
-              <em class="hero-title__accent">how your business runs.</em>
-            </h1>
+        <EditorialRule index="01" label="What we do" weight="strong" />
 
-            <p class="hero-lead">
-              Speedwagon Labs is a software development agency. We design and build web apps,
-              mobile apps, and APIs for startups and growing businesses, then stay on to keep them
-              running well.
-            </p>
+        <div v-reveal class="band-header">
+          <h2 id="capabilities-index-heading" class="section-title">
+            Everything you need to ship and keep shipping.
+          </h2>
+          <RouterLink to="/services" class="inline-action">
+            <span>All services</span>
+            <ArrowRight :size="15" :stroke-width="1.75" aria-hidden="true" />
+          </RouterLink>
+        </div>
 
-            <div class="hero-actions">
-              <RouterLink to="/contact" class="btn-primary">
-                <span>Start a project</span>
-                <ArrowUpRight :size="17" :stroke-width="1.75" aria-hidden="true" />
-              </RouterLink>
-              <RouterLink to="/services" class="btn-secondary">
-                <span>See our services</span>
-                <ArrowRight :size="16" :stroke-width="1.6" aria-hidden="true" />
-              </RouterLink>
-            </div>
-
+        <div v-reveal="80" class="service-spotlight">
+          <div class="service-tabs" role="tablist" aria-label="Core services">
+            <button
+              v-for="(item, idx) in SERVICES"
+              :id="`service-tab-${item.id}`"
+              :key="item.id"
+              type="button"
+              role="tab"
+              :aria-selected="activeServiceIndex === idx"
+              :aria-controls="`service-panel-${item.id}`"
+              class="service-tab"
+              :class="{ 'service-tab--active': activeServiceIndex === idx }"
+              @click="activeServiceIndex = idx"
+              @mouseenter="activeServiceIndex = idx"
+            >
+              <span class="service-tab__index">{{ item.index }}</span>
+              <span class="service-tab__title">{{ item.title }}</span>
+              <ArrowRight :size="15" :stroke-width="1.75" class="service-tab__arrow" aria-hidden="true" />
+            </button>
           </div>
 
-          <div class="hero-plate">
-            <HeroConstellation />
+          <div
+            :id="`service-panel-${activeService.id}`"
+            role="tabpanel"
+            :aria-labelledby="`service-tab-${activeService.id}`"
+            class="service-stage"
+          >
+            <Transition name="panel-swap" mode="out-in">
+              <div :key="activeService.id" class="service-stage__inner">
+                <div class="service-stage__top">
+                  <span class="service-stage__num">{{ activeService.index }}</span>
+                  <h3 class="service-stage__title">{{ activeService.title }}</h3>
+                </div>
+                <p class="service-stage__summary">{{ activeService.summary }}</p>
+                <ul class="service-stage__list">
+                  <li
+                    v-for="deliverable in activeService.deliverables.slice(0, 3)"
+                    :key="deliverable"
+                    class="service-stage__item"
+                  >
+                    {{ deliverable }}
+                  </li>
+                </ul>
+                <div class="service-stage__footer">
+                  <RouterLink :to="`/services#${activeService.id}`" class="inline-action">
+                    <span>See full scope</span>
+                    <ArrowUpRight :size="15" :stroke-width="1.75" aria-hidden="true" />
+                  </RouterLink>
+                </div>
+              </div>
+            </Transition>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 01: Services -->
-    <section class="swiss-section" aria-labelledby="capabilities-index-heading">
+    <!-- SECTION 02: Horizontal Product Deck -->
+    <section class="home-band home-band--tinted" aria-labelledby="labs-preview-heading">
       <div class="swiss-container">
-        <EditorialRule index="01" label="What we do" weight="strong" />
+        <EditorialRule index="02" label="In-house products" weight="strong" />
 
-        <div class="section-header">
-          <div class="section-header__main">
-            <h2 id="capabilities-index-heading" class="section-title">
-              From a first product build to long-term engineering support.
+        <div v-reveal class="band-header">
+          <div>
+            <h2 id="labs-preview-heading" class="section-title">
+              Products we build for <em class="font-editorial italic">ourselves.</em>
             </h2>
           </div>
-          <div class="section-header__aside">
-            <p class="section-intro">
-              Whether you need a new application built from scratch, an integration sorted out, or
-              dependable engineers working alongside your team, we keep the work practical and easy
-              to follow.
-            </p>
-            <RouterLink to="/services" class="inline-action">
-              <span>View all services</span>
-              <ArrowRight :size="15" :stroke-width="1.75" aria-hidden="true" />
-            </RouterLink>
-          </div>
+          <RouterLink to="/products" class="inline-action">
+            <span>Explore all products</span>
+            <ArrowRight :size="15" :stroke-width="1.75" aria-hidden="true" />
+          </RouterLink>
         </div>
 
-        <ol class="capabilities-index">
-          <li v-for="item in SERVICES" :key="item.id" class="capability-row">
-            <RouterLink :to="`/services#${item.id}`" class="capability-row__link">
-              <div class="capability-row__top">
-                <span class="capability-row__index">{{ item.index }}</span>
-              </div>
-              <h3 class="capability-row__title">{{ item.title }}</h3>
-              <p class="capability-row__summary">{{ item.summary }}</p>
-              <span class="capability-row__arrow" aria-hidden="true">
-                <ArrowUpRight :size="16" :stroke-width="1.6" />
-              </span>
-            </RouterLink>
+        <ol class="products-deck">
+          <li
+            v-for="(product, idx) in PRODUCTS"
+            :key="product.slug"
+            v-reveal="idx * 90"
+            class="product-tile"
+          >
+            <div class="product-tile__top">
+              <span class="product-tile__code">{{ product.code }}</span>
+              <span class="product-tile__category">{{ product.category }}</span>
+            </div>
+            <h3 class="product-tile__name">{{ product.name }}</h3>
+            <p class="product-tile__tagline">{{ product.tagline }}</p>
+            <div class="product-tile__footer">
+              <RouterLink :to="`/products#${product.slug}`" class="inline-action">
+                <span>View product</span>
+                <ArrowUpRight :size="15" :stroke-width="1.75" aria-hidden="true" />
+              </RouterLink>
+            </div>
           </li>
         </ol>
       </div>
     </section>
 
-    <!-- SECTION 02: In-house Products -->
-    <section class="swiss-section labs-preview-section" aria-labelledby="labs-preview-heading">
+    <!-- SECTION 03: Compact Horizontal 4-Step Timeline -->
+    <section class="home-band" aria-labelledby="practice-heading">
       <div class="swiss-container">
-        <EditorialRule index="02" label="In-house products" weight="strong" />
+        <EditorialRule index="03" label="How we work" weight="strong" />
 
-        <div class="labs-spread">
-          <div class="labs-spread__intro">
-            <h2 id="labs-preview-heading" class="section-title">
-              Products we build for <em class="font-editorial italic">ourselves.</em>
-            </h2>
-            <p class="section-intro">
-              Alongside client work, we build our own software around everyday problems we want to
-              see solved properly. Here is what we are working on now.
-            </p>
-            <RouterLink to="/products" class="btn-secondary">
-              <span>Explore our products</span>
-              <ArrowRight :size="16" :stroke-width="1.6" aria-hidden="true" />
-            </RouterLink>
-          </div>
+        <div v-reveal class="band-header">
+          <h2 id="practice-heading" class="section-title">
+            Four clear stages from idea to launch.
+          </h2>
+          <RouterLink to="/about" class="inline-action">
+            <span>More about us</span>
+            <ArrowRight :size="15" :stroke-width="1.75" aria-hidden="true" />
+          </RouterLink>
+        </div>
 
-          <ol class="products-list">
-            <li v-for="product in PRODUCTS" :key="product.slug" class="product-row">
-              <div class="product-row__meta">
-                <span class="product-row__code">{{ product.code }}</span>
-                <span class="product-row__category">{{ product.category }}</span>
+        <div class="timeline-wrap">
+          <div v-reveal="{ variant: 'line', delay: 120 }" class="timeline-track" aria-hidden="true" />
+          <ol class="timeline-grid">
+            <li
+              v-for="(phase, idx) in DELIVERY_PHASES"
+              :key="phase.index"
+              v-reveal="idx * 80"
+              class="timeline-step"
+            >
+              <div class="timeline-step__head">
+                <span class="timeline-step__dot" aria-hidden="true" />
+                <span class="timeline-step__index">{{ phase.index }}</span>
+                <span class="timeline-step__duration">{{ phase.duration }}</span>
               </div>
-
-              <div class="product-row__body">
-                <div class="product-row__text">
-                  <h3 class="product-row__name">{{ product.name }}</h3>
-                  <p class="product-row__tagline">{{ product.tagline }}</p>
-                </div>
-
-                <div class="product-row__action">
-                  <RouterLink :to="`/products#${product.slug}`" class="inline-action">
-                    <span>Read more</span>
-                    <ArrowUpRight :size="15" :stroke-width="1.75" aria-hidden="true" />
-                  </RouterLink>
-                </div>
-              </div>
+              <h3 class="timeline-step__title">{{ phase.title }}</h3>
+              <p class="timeline-step__summary">{{ phase.summary }}</p>
             </li>
           </ol>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 03: How we work -->
-    <section class="swiss-section" aria-labelledby="practice-heading">
-      <div class="swiss-container">
-        <EditorialRule index="03" label="How we work" weight="strong" />
-
-        <div class="section-header">
-          <div class="section-header__main">
-            <h2 id="practice-heading" class="section-title">
-              How a project goes from idea to live software.
-            </h2>
-          </div>
-          <div class="section-header__aside">
-            <p class="section-intro">
-              No long slide decks or vague timelines. Every build moves through four clear stages,
-              with working software you can test along the way.
-            </p>
-            <RouterLink to="/about" class="inline-action">
-              <span>More about how we work</span>
-              <ArrowRight :size="15" :stroke-width="1.75" aria-hidden="true" />
-            </RouterLink>
-          </div>
-        </div>
-
-        <ol class="phases-grid">
-          <li v-for="phase in DELIVERY_PHASES" :key="phase.index" class="phase-card">
-            <div class="phase-card__top">
-              <span class="phase-card__index">{{ phase.index }}</span>
-              <span class="phase-card__duration">{{ phase.duration }}</span>
-            </div>
-            <h3 class="phase-card__title">{{ phase.title }}</h3>
-            <p class="phase-card__summary">{{ phase.summary }}</p>
-            <ul class="phase-card__outputs">
-              <li v-for="output in phase.outputs" :key="output" class="phase-card__output">
-                {{ output }}
-              </li>
-            </ul>
-          </li>
-        </ol>
-      </div>
-    </section>
-
     <!-- SECTION 04: Closing Dark Editorial Plate -->
     <section class="closing-section" aria-labelledby="closing-cta-heading">
       <div class="swiss-container">
-        <div class="ink-plate">
+        <div v-reveal class="ink-plate">
           <div class="ink-plate__folio">
             <span class="ink-plate__crosshair" aria-hidden="true">+</span>
             <span>LET'S WORK TOGETHER</span>
@@ -241,38 +290,62 @@ usePageSeo({
 </template>
 
 <style scoped>
-/* Hero */
+/* Full-Viewport Immersive Hero */
 .hero-section {
-  padding-top: clamp(3rem, 7vw, 5rem);
-  padding-bottom: 0;
+  position: relative;
+  min-height: calc(100svh - 6.25rem);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(2rem, 4vw, 3rem);
-  align-items: start;
+.hero-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--bg-canvas) 0%,
+    color-mix(in srgb, var(--bg-canvas) 88%, transparent) 38%,
+    color-mix(in srgb, var(--bg-canvas) 35%, transparent) 68%,
+    transparent 100%
+  );
 }
 
-@media (min-width: 64rem) {
-  .hero-grid {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: clamp(2rem, 3.5vw, 3.5rem);
-    align-items: center;
+@media (max-width: 63.9375rem) {
+  .hero-scrim {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg-canvas) 88%, transparent) 0%,
+      color-mix(in srgb, var(--bg-canvas) 78%, transparent) 60%,
+      color-mix(in srgb, var(--bg-canvas) 92%, transparent) 100%
+    );
   }
 }
 
+.hero-inner {
+  position: relative;
+  z-index: 2;
+  padding-block: clamp(3.5rem, 8vw, 6rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100svh - 6.25rem);
+}
+
 .hero-copy {
-  min-width: 0;
+  max-width: 40rem;
+  animation: hero-enter 720ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .hero-title {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: var(--text-display);
+  font-size: clamp(2.5rem, 5.6vw, 4.75rem);
   font-weight: 600;
   line-height: 1.02;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   color: var(--text-primary);
 }
 
@@ -285,9 +358,9 @@ usePageSeo({
 
 .hero-lead {
   margin: 1.5rem 0 0;
-  max-width: 38rem;
-  font-size: var(--text-lead);
-  line-height: 1.58;
+  max-width: 34rem;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
@@ -298,15 +371,76 @@ usePageSeo({
   margin-top: 2rem;
 }
 
-.hero-plate {
-  display: none;
-  min-width: 0;
+.scroll-cue {
+  position: absolute;
+  bottom: 1.5rem;
+  left: var(--gutter);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.725rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  transition: color var(--duration-fast) var(--ease-standard);
 }
 
-@media (min-width: 64rem) {
-  .hero-plate {
-    display: block;
+.scroll-cue:hover {
+  color: var(--accent-primary);
+}
+
+.scroll-cue__icon {
+  animation: cue-bob 2.2s ease-in-out infinite;
+}
+
+@keyframes hero-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
   }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes cue-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+/* Compact Bands */
+.home-band {
+  padding-block: clamp(3rem, 6vw, 4.75rem);
+}
+
+.home-band--tinted {
+  background-color: var(--bg-surface-subtle);
+}
+
+.band-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 1.5rem;
+  margin-bottom: clamp(1.75rem, 3vw, 2.5rem);
+}
+
+.section-title {
+  margin: 0;
+  font-size: var(--text-section-title);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
 }
 
 /* Buttons & Links */
@@ -342,7 +476,7 @@ usePageSeo({
 }
 
 .btn-secondary {
-  background-color: transparent;
+  background-color: color-mix(in srgb, var(--bg-surface) 85%, transparent);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
 }
@@ -380,7 +514,7 @@ usePageSeo({
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -397,240 +531,196 @@ usePageSeo({
   border-bottom-color: var(--accent-primary-hover);
 }
 
-/* Shared Section Headers */
-.section-header {
+/* Section 01: Interactive Service Spotlight */
+.service-spotlight {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem 2.5rem;
-  margin-top: 2rem;
-  margin-bottom: clamp(2rem, 4vw, 3rem);
-  align-items: start;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
 }
 
 @media (min-width: 64rem) {
-  .section-header {
+  .service-spotlight {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
 }
 
-.section-title {
-  margin: 0;
-  font-size: var(--text-section-title);
-  font-weight: 600;
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+.service-tabs {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+@media (min-width: 64rem) {
+  .service-tabs {
+    border-bottom: none;
+    border-right: 1px solid var(--border-subtle);
+  }
+}
+
+.service-tab {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.875rem 1.25rem;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.service-tab:last-child {
+  border-bottom: none;
+}
+
+.service-tab:hover {
+  background-color: var(--bg-surface-subtle);
   color: var(--text-primary);
 }
 
-.section-intro {
+.service-tab--active {
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-primary);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+
+.service-tab__index {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.service-tab--active .service-tab__index {
+  color: var(--accent-primary);
+}
+
+.service-tab__title {
+  font-size: 0.975rem;
+  font-weight: 500;
+}
+
+.service-tab--active .service-tab__title {
+  font-weight: 600;
+}
+
+.service-tab__arrow {
+  opacity: 0;
+  transform: translateX(-4px);
+  color: var(--accent-primary);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.service-tab--active .service-tab__arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.service-stage {
+  padding: clamp(1.5rem, 3.5vw, 2.5rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 19rem;
+}
+
+.service-stage__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.service-stage__top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.875rem;
+}
+
+.service-stage__num {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.service-stage__title {
   margin: 0;
-  max-width: 40rem;
+  font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+  font-weight: 600;
+  line-height: 1.18;
+  color: var(--text-primary);
+}
+
+.service-stage__summary {
+  margin: 0;
+  max-width: 38rem;
   font-size: 1rem;
   line-height: 1.6;
   color: var(--text-secondary);
 }
 
-.section-header__aside {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-/* Capabilities Index (01-08) */
-.capabilities-index {
+.service-stage__list {
   list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  margin: 0.25rem 0 0;
+  padding: 1rem 0 0;
   border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
 }
 
-@media (min-width: 48rem) {
-  .capabilities-index {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.capability-row {
-  border-bottom: 1px solid var(--border-subtle);
-  min-width: 0;
-}
-
-@media (min-width: 48rem) {
-  .capability-row:nth-child(odd) {
-    border-right: 1px solid var(--border-subtle);
-  }
-}
-
-.capability-row__link {
+.service-stage__item {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  height: 100%;
-  padding: 1.375rem 1.25rem;
-  background-color: transparent;
-  transition: background-color var(--duration-fast) var(--ease-standard);
-}
-
-@media (min-width: 48rem) {
-  .capability-row__link {
-    padding: 1.5rem 1.75rem;
-  }
-}
-
-.capability-row__link:hover {
-  background-color: var(--bg-surface);
-}
-
-.capability-row__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-right: 1.75rem;
-}
-
-.capability-row__index {
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--accent-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.capability-row__title {
-  margin: 0;
-  padding-right: 1.5rem;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.3;
+  padding-left: 1rem;
+  font-size: 0.925rem;
   color: var(--text-primary);
 }
 
-.capability-row__summary {
-  margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.55;
-  color: var(--text-secondary);
-}
-
-.capability-row__arrow {
+.service-stage__item::before {
+  content: '+';
   position: absolute;
-  top: 1.375rem;
-  right: 1.25rem;
-  color: var(--text-muted);
-  transition: color var(--duration-fast) var(--ease-standard);
-}
-
-.capability-row__link:hover .capability-row__arrow {
+  left: 0;
+  font-family: var(--font-mono);
   color: var(--accent-primary);
 }
 
-/* Labs Preview */
-.labs-preview-section {
-  background-color: var(--bg-surface-subtle);
+.service-stage__footer {
+  margin-top: 0.5rem;
 }
 
-.labs-spread {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2.25rem 3rem;
-  margin-top: 2rem;
-  align-items: start;
+/* Panel swap transition */
+.panel-swap-enter-active,
+.panel-swap-leave-active {
+  transition:
+    opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-@media (min-width: 64rem) {
-  .labs-spread {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  }
+.panel-swap-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
 }
 
-.labs-spread__intro {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1rem;
+.panel-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
 }
 
-.products-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--border-strong);
-  background-color: var(--bg-surface);
-  border-inline: 1px solid var(--border-subtle);
-}
-
-.product-row {
-  padding: 1.5rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-@media (min-width: 48rem) {
-  .product-row {
-    padding: 1.75rem 2rem;
-  }
-}
-
-.product-row__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem 1rem;
-  margin-bottom: 0.875rem;
-}
-
-.product-row__code {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--accent-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.product-row__category {
-  font-family: var(--font-mono);
-  font-size: 0.725rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.product-row__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem 1.5rem;
-  align-items: end;
-}
-
-@media (min-width: 48rem) {
-  .product-row__body {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-}
-
-.product-row__name {
-  margin: 0;
-  font-size: 1.375rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--text-primary);
-}
-
-.product-row__tagline {
-  margin: 0.5rem 0 0;
-  max-width: 36rem;
-  font-size: 0.975rem;
-  line-height: 1.55;
-  color: var(--text-secondary);
-}
-
-/* Engineering Practice (4-column hairline band) */
-.phases-grid {
+/* Section 02: Horizontal Product Deck */
+.products-deck {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -640,30 +730,28 @@ usePageSeo({
   border-left: 1px solid var(--border-subtle);
 }
 
-@media (min-width: 48rem) {
-  .phases-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (min-width: 64rem) {
-  .phases-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .products-deck {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-.phase-card {
+.product-tile {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.5rem;
+  gap: 0.875rem;
+  padding: clamp(1.5rem, 3vw, 2rem);
+  background-color: var(--bg-surface);
   border-right: 1px solid var(--border-subtle);
   border-bottom: 1px solid var(--border-subtle);
-  background-color: var(--bg-surface);
-  min-width: 0;
+  transition: background-color 180ms ease;
 }
 
-.phase-card__top {
+.product-tile:hover {
+  background-color: var(--bg-canvas);
+}
+
+.product-tile__top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -672,15 +760,15 @@ usePageSeo({
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.phase-card__index {
+.product-tile__code {
   font-family: var(--font-mono);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--accent-primary);
   font-variant-numeric: tabular-nums;
 }
 
-.phase-card__duration {
+.product-tile__category {
   font-family: var(--font-mono);
   font-size: 0.7rem;
   letter-spacing: 0.05em;
@@ -688,54 +776,131 @@ usePageSeo({
   color: var(--text-muted);
 }
 
-.phase-card__title {
+.product-tile__name {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: 1.4375rem;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.15;
   color: var(--text-primary);
 }
 
-.phase-card__summary {
+.product-tile__tagline {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.product-tile__footer {
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+
+/* Section 03: Animated Horizontal Timeline */
+.timeline-wrap {
+  position: relative;
+}
+
+.timeline-track {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .timeline-track {
+    display: block;
+    position: absolute;
+    top: 0.5625rem;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent-primary) 0%, var(--border-subtle) 100%);
+  }
+}
+
+.timeline-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem 2rem;
+}
+
+@media (min-width: 48rem) {
+  .timeline-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .timeline-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.timeline-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.timeline-step__head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.25rem;
+}
+
+.timeline-step__dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background-color: var(--bg-canvas);
+  border: 2px solid var(--accent-primary);
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+
+.timeline-step__index {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-step__duration {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.timeline-step__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.timeline-step__summary {
   margin: 0;
   font-size: 0.925rem;
   line-height: 1.55;
   color: var(--text-secondary);
 }
 
-.phase-card__outputs {
-  list-style: none;
-  margin: auto 0 0;
-  padding: 0.875rem 0 0;
-  border-top: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.phase-card__output {
-  position: relative;
-  padding-left: 0.875rem;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
-.phase-card__output::before {
-  content: '+';
-  position: absolute;
-  left: 0;
-  color: var(--accent-primary);
-}
-
 /* Closing Dark Editorial Plate */
 .closing-section {
+  padding-top: 1rem;
   padding-bottom: var(--section-space);
 }
 
 .ink-plate {
-  padding: clamp(2rem, 5vw, 4rem);
+  padding: clamp(2rem, 5vw, 3.75rem);
   background-color: var(--bg-ink-plate);
   color: var(--text-on-ink);
   border: 1px solid var(--border-ink-plate);
@@ -746,7 +911,7 @@ usePageSeo({
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.25rem;
   font-family: var(--font-mono);
   font-size: 0.725rem;
   letter-spacing: 0.09em;
@@ -789,7 +954,7 @@ usePageSeo({
 }
 
 .ink-plate__lead {
-  margin: 1.125rem 0 0;
+  margin: 1rem 0 0;
   max-width: 38rem;
   font-size: 1.03125rem;
   line-height: 1.6;

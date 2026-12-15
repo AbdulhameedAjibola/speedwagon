@@ -23,7 +23,7 @@ const props = withDefaults(defineProps<Props>(), {
       <span class="editorial-rule__spacer" />
       <span class="editorial-rule__mark" aria-hidden="true">+</span>
     </div>
-    <div class="editorial-rule__line" aria-hidden="true" />
+    <div v-reveal="{ variant: 'line' }" class="editorial-rule__line" aria-hidden="true" />
   </div>
 </template>
 

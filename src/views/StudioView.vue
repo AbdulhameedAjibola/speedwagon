@@ -81,8 +81,9 @@ const mastheadMeta = [
           <div class="studio-split__right">
             <ol class="principles-list">
               <li
-                v-for="principle in STUDIO_PRINCIPLES"
+                v-for="(principle, idx) in STUDIO_PRINCIPLES"
                 :key="principle.index"
+                v-reveal="idx * 65"
                 class="principle-row"
               >
                 <span class="font-mono-tech principle-row__index">{{ principle.index }}</span>
@@ -111,7 +112,12 @@ const mastheadMeta = [
         </div>
 
         <ol class="phases-grid">
-          <li v-for="phase in DELIVERY_PHASES" :key="phase.index" class="phase-cell">
+          <li
+            v-for="(phase, idx) in DELIVERY_PHASES"
+            :key="phase.index"
+            v-reveal="idx * 70"
+            class="phase-cell"
+          >
             <div class="phase-cell__top">
               <span class="font-mono-tech phase-cell__index">{{ phase.index }}</span>
               <span class="font-mono-tech phase-cell__duration">{{ phase.duration }}</span>
@@ -149,7 +155,12 @@ const mastheadMeta = [
 
           <div class="studio-split__right">
             <ol class="partners-grid">
-              <li v-for="partner in PARTNER_TYPES" :key="partner.index" class="partner-cell">
+              <li
+                v-for="(partner, idx) in PARTNER_TYPES"
+                :key="partner.index"
+                v-reveal="idx * 70"
+                class="partner-cell"
+              >
                 <span class="font-mono-tech partner-cell__index">{{ partner.index }}</span>
                 <h3 class="partner-cell__title">{{ partner.title }}</h3>
                 <p class="partner-cell__summary">{{ partner.summary }}</p>
@@ -161,7 +172,7 @@ const mastheadMeta = [
 
       <!-- Closing Callout -->
       <section class="studio-closing" aria-labelledby="studio-cta-heading">
-        <div class="ink-plate">
+        <div v-reveal class="ink-plate">
           <div class="ink-plate__inner">
             <div>
               <p class="folio-label ink-plate__eyebrow">Next step</p>

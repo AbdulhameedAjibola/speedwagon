@@ -200,8 +200,65 @@
   inset-block-start: 1rem;
 }
 
+/* Custom compass cursor hiding OS pointer on desktop fine-pointer devices */
+html.has-compass-cursor,
+html.has-compass-cursor body,
+html.has-compass-cursor a,
+html.has-compass-cursor button,
+html.has-compass-cursor [role='tab'],
+html.has-compass-cursor [role='button'] {
+  cursor: none !important;
+}
+
+html.has-compass-cursor input,
+html.has-compass-cursor textarea,
+html.has-compass-cursor select {
+  cursor: text !important;
+}
+
+/* Scroll Reveal Animations */
+.reveal-item {
+  opacity: 0;
+  transition:
+    opacity 540ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--reveal-delay, 0ms),
+    transform 620ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.reveal-item--up {
+  transform: translateY(20px);
+}
+
+.reveal-item--left {
+  transform: translateX(-20px);
+}
+
+.reveal-item--right {
+  transform: translateX(20px);
+}
+
+.reveal-item--line {
+  opacity: 1;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.reveal-item.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.reveal-item--line.is-visible {
+  transform: scaleX(1);
+}
+
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
+  .reveal-item {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
   *,
   *::before,
   *::after {
